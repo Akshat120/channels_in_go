@@ -2,60 +2,68 @@ package main
 
 import (
 	"fmt"
-	"time"
+	"sync"
 )
 
-func doSomething(ch chan any) {
-	// started doSomething
-	fmt.Println("Start doSomething")
-	time.Sleep(1 * time.Second)
-	fmt.Println("End doSomething")
+/*
+1. The "Worker Pool" (Concurrency Control)
+The Scenario: You have 100 URLs to fetch, but you don't want to spawn 100 goroutines at once because it will crash the server or get you rate-limited. Task: "Implement a worker pool with exactly 3 workers that process a list of 10 integers (jobs). The main function should wait until all jobs are finished."
+*/
 
-	// pushing data to channel
-	ch <- []int{1, 3}
+type Worker struct {
+	id   int
+	jobs chan int
+	wg   *sync.WaitGroup
 }
 
-func doAnything(ch chan any) {
-	time.Sleep(1 * time.Second)
-	fmt.Println("Pushing 1 to buffered channel")
-	ch <- 1
-	time.Sleep(1 * time.Second)
-	fmt.Println("Pushing 2 to buffered channel")
-	ch <- 2
-	time.Sleep(1 * time.Second)
-	fmt.Println("Pushing 3 to buffered channel")
-	ch <- 3
+func (w *Worker) Do() {
+	for val := range w.jobs {
+		fmt.Printf("Worker:%#v, Process: %#v \n", w.id, val)
+	}
+
+	w.wg.Done()
+}
+
+func GetWorker(id int) *Worker {
+	return &Worker{
+		id: id,
+	}
 }
 
 func main() {
-	// This is the start of main goroutine
-	fmt.Println("Start main()")
-	// creating unbuffered channel
-	ch := make(chan any)
-	// creating buffered channel of size 3
-	bufCh := make(chan any, 3)
+	var wg sync.WaitGroup
+	jobs := make(chan int, 10)
+	N := 3
+	workers := []*Worker{}
 
-	// start of doSomething goroutines
-	go doSomething(ch)
-	go doAnything(bufCh)
-
-	// waiting on ch to get/receive some data
-	ran1 := 0
-	ran2 := 0
-	for {
-		select {
-		case unbufChResponse := <-ch:
-			ran1++
-			fmt.Println("got unbuffered channel response: ", unbufChResponse)
-		case bufChResponse := <-bufCh:
-			ran2++
-			fmt.Println("got buffered channel response: ", bufChResponse)
-		}
-
-		if ran1 == 1 && ran2 == 3 {
-			break
-		}
+	for i := range N {
+		workers = append(workers, GetWorker(i))
 	}
 
-	fmt.Println("End main()")
+	for _, worker := range workers {
+		wg.Add(1)
+		worker.wg = &wg
+		worker.jobs = jobs
+		go worker.Do()
+	}
+
+	list := getList(100)
+
+	for i := 0; i < len(list); i++ {
+		jobs <- list[i]
+	}
+
+	close(jobs)
+
+	wg.Wait()
+
+}
+
+func getList(n int) []int {
+	arr := []int{}
+	for i := range n {
+		arr = append(arr, i+1)
+	}
+
+	return arr
 }
