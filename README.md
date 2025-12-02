@@ -1,23 +1,16 @@
-# channels_in_go
+# Producer & Consumer
 
-## What is a channel ? 
-Channel is a communication medium for goroutines.
+## What is P & C Problem ?
+This is a simulation of a process that producess something, while the other process waits on the producer process to produce and consumes that thing.
 
-## Normal Syntax using channel
-```
-// Declare
-ch := make(chan <data-type>)
+This algorithm multiplexes P Producers over C Consumers.
 
-// Insert
-ch <- 1
+## Logically there can be 3 possibilities - 
+1. P > C
+2. P = C
+3. P < C
 
-// Get data which will wait until channel has the data
-<-ch
-```
-
-# Types of channels
-
-There are 2 types of channels -
-1. unbuffered channel 
-2. buffered channel
+## Preassumption and Why ?
+- 3rd Case is considered invalid because through out the simulation of P & C, if P < C then leftover consumer will be going to wait indefinitely which will leads to deadlock.
+- Case 1 and 2 are valid.
 
